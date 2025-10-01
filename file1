@@ -1,0 +1,100 @@
+ Sustainability Impact Estimator for Products
+# Using Synthetic Data
+
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_squared_error, r2_score
+import matplotlib.pyplot as plt
+
+# ----------------------------
+# Step 1: Generate Synthetic Data
+# ----------------------------
+
+np.random.seed(42)
+
+n_samples = 200
+
+data = {
+    "Product_ID": [f"P{i+1}" for i in range(n_samples)],
+    "Material_Type": np.random.choice(["Plastic", "Metal", "Paper", "Glass", "Biodegradable"], n_samples),
+    "Energy_Usage_kWh": np.random.uniform(1, 500, n_samples),
+    "Water_Usage_Liters": np.random.uniform(10, 2000, n_samples),
+    "Packaging": np.random.choice(["Minimal", "Standard", "Excessive"], n_samples),
+    "Transport_km": np.random.uniform(5, 5000, n_samples),
+    "Recyclability_%": np.random.uniform(20, 100, n_samples),
+}
+
+df = pd.DataFrame(data)
+
+# ----------------------------
+# Step 2: Encode Categorical Features
+# ----------------------------
+
+df_encoded = pd.get_dummies(df, columns=["Material_Type", "Packaging"], drop_first=True)
+
+# ----------------------------
+# Step 3: Define Target Variable (Synthetic Sustainability Score)
+# ----------------------------
+
+# Formula for sustainability impact score (lower = better sustainability)
+df_encoded["Impact_Score"] = (
+    0.4 * (df_encoded["Energy_Usage_kWh"] / 500) +
+    0.3 * (df_encoded["Water_Usage_Liters"] / 2000) +
+    0.2 * (df_encoded["Transport_km"] / 5000) -
+    0.3 * (df_encoded["Recyclability_%"] / 100) +
+    np.random.normal(0, 0.05, n_samples)  # noise
+)
+
+# Normalize Impact Score between 0 and 100
+df_encoded["Impact_Score"] = (df_encoded["Impact_Score"] - df_encoded["Impact_Score"].min()) / \
+                             (df_encoded["Impact_Score"].max() - df_encoded["Impact_Score"].min()) * 100
+
+# ----------------------------
+# Step 4: Train-Test Split
+# ----------------------------
+
+X = df_encoded.drop(columns=["Product_ID", "Impact_Score"])
+y = df_encoded["Impact_Score"]
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# ----------------------------
+# Step 5: Train Model
+# ----------------------------
+
+model = RandomForestRegressor(n_estimators=100, random_state=42)
+model.fit(X_train, y_train)
+
+# ----------------------------
+# Step 6: Evaluate Model
+# ----------------------------
+
+y_pred = model.predict(X_test)
+mse = mean_squared_error(y_test, y_pred)
+r2 = r2_score(y_test, y_pred)
+
+print("Model Performance:")
+print(f"Mean Squared Error: {mse:.2f}")
+print(f"R² Score: {r2:.2f}")
+
+# ----------------------------
+# Step 7: Visualize Predictions
+# ----------------------------
+
+plt.scatter(y_test, y_pred, alpha=0.7)
+plt.xlabel("Actual Impact Score")
+plt.ylabel("Predicted Impact Score")
+plt.title("Sustainability Impact Estimator")
+plt.show()
+
+# ----------------------------
+# Step 8: Export Results
+# ----------------------------
+
+results = df.copy()
+results["Estimated_Impact_Score"] = model.predict(X)
+
+results.to_excel("sustainability_impact_estimator_results.xlsx", index=False)
+print("Results exported to sustainability_impact_estimator_results.xlsx")
